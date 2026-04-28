@@ -1,0 +1,1500 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Edytor grafiki 1-bit do Arduino / OLED / Animacje</title>
+  <style>
+    :root {
+      --bg: #f4f4f4;
+      --panel: #ffffff;
+      --border: #cfcfcf;
+      --text: #222;
+      --muted: #666;
+      --accent: #222;
+      --accent2: #555;
+      --danger: #8a1f1f;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    h1 { margin: 0 0 8px 0; font-size: 26px; }
+    h2 { margin: 0 0 12px 0; font-size: 18px; }
+    h3 { margin: 12px 0 8px 0; font-size: 15px; }
+    p { line-height: 1.45; }
+    .wrapper { max-width: 1450px; margin: 0 auto; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 410px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    .row { margin: 10px 0; }
+    label { display: block; font-weight: bold; margin-bottom: 4px; }
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 7px 8px;
+      border: 1px solid #aaa;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 14px;
+      background: white;
+    }
+    input[type="checkbox"],
+    input[type="radio"] {
+      transform: translateY(1px);
+      margin-right: 6px;
+    }
+    input[type="range"] { width: 100%; }
+    button {
+      padding: 8px 12px;
+      border: 0;
+      border-radius: 7px;
+      background: var(--accent);
+      color: white;
+      font-size: 14px;
+      cursor: pointer;
+      margin: 4px 4px 4px 0;
+    }
+    button:disabled { background: #999; cursor: not-allowed; }
+    .button-light { background: var(--accent2); }
+    .button-danger { background: var(--danger); }
+    .muted { color: var(--muted); font-size: 13px; }
+    .inline {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .inline > * { flex: 1; }
+    .checkbox-line, .radio-line {
+      font-weight: normal;
+      display: block;
+      margin: 7px 0;
+    }
+    .info-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    .info-table td {
+      padding: 4px 6px;
+      border-bottom: 1px solid #eee;
+      vertical-align: top;
+    }
+    .info-table td:first-child {
+      font-weight: bold;
+      width: 120px;
+    }
+    .preview-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .canvas-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      background: white;
+    }
+    .source-canvas {
+      width: 100%;
+      height: auto;
+      border: 1px solid #ddd;
+      background: white;
+      image-rendering: pixelated;
+    }
+    .editor-wrap {
+      overflow: auto;
+      max-width: 100%;
+      max-height: 72vh;
+      border: 1px solid var(--border);
+      background: #ddd;
+      padding: 10px;
+      border-radius: 8px;
+    }
+    #editorCanvas {
+      display: block;
+      background: white;
+      image-rendering: pixelated;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    textarea {
+      min-height: 380px;
+      font-family: Consolas, Monaco, "Courier New", monospace;
+      font-size: 12px;
+      white-space: pre;
+    }
+    .warning {
+      background: #fff8dd;
+      border: 1px solid #e2c766;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-top: 10px;
+    }
+    .hidden { display: none; }
+    .tools {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(120px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .tool-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      background: white;
+    }
+    .tool-card label { font-size: 13px; }
+    .status { font-size: 13px; color: #444; margin-top: 8px; }
+
+    .frames-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+      max-height: 320px;
+      overflow: auto;
+      padding-right: 2px;
+    }
+    .frame-item {
+      display: grid;
+      grid-template-columns: 72px 1fr;
+      gap: 10px;
+      align-items: center;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      background: #fff;
+      cursor: pointer;
+    }
+    .frame-item.selected {
+      border-color: #000;
+      box-shadow: inset 0 0 0 1px #000;
+      background: #f3f3f3;
+    }
+    .thumb-wrap {
+      width: 72px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #ddd;
+      background: white;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .thumb-wrap canvas {
+      image-rendering: pixelated;
+      max-width: 100%;
+      max-height: 100%;
+    }
+    .frame-meta {
+      min-width: 0;
+      font-size: 13px;
+    }
+    .frame-title {
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+    .subgrid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    @media (max-width: 1050px) {
+      .grid, .preview-grid { grid-template-columns: 1fr; }
+      .tools { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 680px) {
+      body { padding: 12px; }
+      .tools, .subgrid { grid-template-columns: 1fr; }
+      textarea { min-height: 260px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="panel">
+      <h1>Edytor grafiki 1-bit do Arduino / OLED / Animacje</h1>
+      <p class="muted">
+        Wgraj obraz i przekonwertuj go do czerni i bieli albo utwórz pustą grafikę. Następnie popraw pojedyncze piksele,
+        dodaj klatki do animacji, ustaw kolejność wyświetlania i wyeksportuj gotowy kod do Arduino.
+        Wszystko działa lokalnie w przeglądarce.
+      </p>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="panel">
+          <h2>1. Źródło grafiki</h2>
+
+          <h3>Wgraj obraz</h3>
+          <input type="file" id="fileInput" accept="image/*" />
+
+          <table class="info-table" style="margin-top: 12px;">
+            <tr><td>Nazwa</td><td id="fileName">—</td></tr>
+            <tr><td>Rozmiar</td><td id="fileSize">—</td></tr>
+            <tr><td>Typ</td><td id="fileType">—</td></tr>
+            <tr><td>Wymiary</td><td id="fileDimensions">—</td></tr>
+            <tr><td>Po resize</td><td id="targetDimensions">—</td></tr>
+          </table>
+
+          <hr />
+
+          <h3>Albo utwórz pustą grafikę</h3>
+          <div class="inline">
+            <input type="number" id="blankW" min="1" value="128" placeholder="szerokość" />
+            <input type="number" id="blankH" min="1" value="64" placeholder="wysokość" />
+          </div>
+
+          <label class="radio-line">
+            <input type="radio" name="blankColor" value="0" checked />
+            tło czarne
+          </label>
+
+          <label class="radio-line">
+            <input type="radio" name="blankColor" value="1" />
+            tło białe
+          </label>
+
+          <button id="createBlankButton">Utwórz pustą grafikę</button>
+        </div>
+
+        <div class="panel">
+          <h2>2. Resize i konwersja obrazu</h2>
+
+          <div class="row">
+            <label for="sizePreset">Gotowy rozmiar</label>
+            <select id="sizePreset">
+              <option value="original">Oryginalny rozmiar</option>
+              <option value="128x64" selected>OLED 128 × 64</option>
+              <option value="128x32">OLED 128 × 32</option>
+              <option value="96x64">OLED 96 × 64</option>
+              <option value="84x48">Nokia 5110 84 × 48</option>
+              <option value="64x64">Mini display / LED 64 × 64</option>
+              <option value="32x32">LED matrix 32 × 32</option>
+              <option value="16x16">Ikona 16 × 16</option>
+              <option value="240x240">TFT 240 × 240</option>
+              <option value="320x240">TFT 320 × 240</option>
+              <option value="custom">Własny rozmiar</option>
+            </select>
+          </div>
+
+          <div class="row">
+            <label>Własna szerokość i wysokość</label>
+            <div class="inline">
+              <input type="number" id="resizeW" min="1" placeholder="szerokość" disabled />
+              <input type="number" id="resizeH" min="1" placeholder="wysokość" disabled />
+            </div>
+          </div>
+
+          <div class="row">
+            <label for="resizeMode">Sposób dopasowania</label>
+            <select id="resizeMode">
+              <option value="stretch">Rozciągnij do wybranego rozmiaru</option>
+              <option value="contain">Zachowaj proporcje i dodaj tło</option>
+              <option value="cover">Zachowaj proporcje i przytnij</option>
+            </select>
+          </div>
+
+          <div class="row">
+            <label for="backgroundColor">Tło przy zachowaniu proporcji</label>
+            <select id="backgroundColor">
+              <option value="white">Białe</option>
+              <option value="black">Czarne</option>
+            </select>
+          </div>
+
+          <div class="row">
+            <label for="threshold">Próg czarno-biały: <span id="thresholdValue">128</span></label>
+            <input type="range" id="threshold" min="0" max="255" value="128" />
+          </div>
+
+          <label class="checkbox-line">
+            <input type="checkbox" id="invertOnConvert" />
+            Odwróć kolory podczas konwersji
+          </label>
+
+          <button id="convertButton" disabled>Konwertuj obraz do edytora</button>
+        </div>
+
+        <div class="panel">
+          <h2>3. Eksport kodu</h2>
+
+          <div class="row">
+            <label for="arrayName">Nazwa tablicy</label>
+            <input type="text" id="arrayName" value="image_data" />
+          </div>
+
+          <div class="row">
+            <label for="outputMode">Rodzaj wyniku</label>
+            <select id="outputMode">
+              <option value="text" selected>KOD TEKSTOWY — pełny kod C</option>
+              <option value="block">KOD BLOKOWY — sama matryca</option>
+              <option value="arduino">KOD DO ARDUINO — gotowy szkic .ino</option>
+            </select>
+          </div>
+
+          <div class="row">
+            <label for="codeFormat">Format liczb</label>
+            <select id="codeFormat">
+              <option value="hex">Hex — 0x00</option>
+              <option value="dec">Decimal — 000</option>
+              <option value="bin">Binary — 0b00000000</option>
+            </select>
+          </div>
+
+          <div class="row">
+            <label for="bitOrder">Kolejność bitów</label>
+            <select id="bitOrder">
+              <option value="msb" selected>MSB first — pierwszy piksel jako bit 7</option>
+              <option value="lsb">LSB first — pierwszy piksel jako bit 0</option>
+            </select>
+          </div>
+
+          <div id="textCodeOptions">
+            <div class="row">
+              <label for="dataType">Typ danych</label>
+              <select id="dataType">
+                <option value="uint8_t" selected>uint8_t</option>
+                <option value="byte">byte</option>
+                <option value="unsigned char">unsigned char</option>
+                <option value="char">char</option>
+              </select>
+            </div>
+
+            <label class="checkbox-line">
+              <input type="checkbox" id="useStatic" checked /> static
+            </label>
+            <label class="checkbox-line">
+              <input type="checkbox" id="useConst" checked /> const
+            </label>
+            <label class="checkbox-line">
+              <input type="checkbox" id="useProgmem" checked /> PROGMEM
+            </label>
+            <label class="checkbox-line">
+              <input type="checkbox" id="includeDefines" checked /> dodaj #define WIDTH / HEIGHT
+            </label>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>4. Animacja</h2>
+
+          <label class="checkbox-line">
+            <input type="checkbox" id="animationMode" />
+            Chcę zrobić animację z wielu klatek
+          </label>
+
+          <div id="animationOptions" class="hidden">
+            <div class="row">
+              <label for="frameDuration">Czas wyświetlania jednej klatki (ms)</label>
+              <input type="number" id="frameDuration" min="1" value="200" />
+            </div>
+
+            <div class="muted">
+              Dodawaj kolejne obrazy po konwersji i edycji. Wszystkie klatki animacji powinny mieć ten sam rozmiar.
+            </div>
+
+            <div style="margin-top: 10px;">
+              <button id="addFrameButton" disabled>Dodaj aktualną grafikę do animacji</button>
+              <button id="replaceFrameButton" class="button-light" disabled>Nadpisz zaznaczoną klatkę</button>
+              <button id="loadFrameButton" class="button-light" disabled>Wczytaj zaznaczoną klatkę do edytora</button>
+            </div>
+
+            <div>
+              <button id="moveUpButton" class="button-light" disabled>Przesuń wyżej</button>
+              <button id="moveDownButton" class="button-light" disabled>Przesuń niżej</button>
+              <button id="deleteFrameButton" class="button-danger" disabled>Usuń zaznaczoną klatkę</button>
+              <button id="clearFramesButton" class="button-danger" disabled>Usuń wszystkie klatki</button>
+            </div>
+
+            <div class="status" id="animationStatus">Tryb animacji jest wyłączony.</div>
+
+            <div class="frames-list" id="framesList"></div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="panel">
+          <h2>Podgląd źródła</h2>
+          <div class="preview-grid">
+            <div class="canvas-box">
+              <strong>Oryginał</strong>
+              <canvas id="originalCanvas" class="source-canvas"></canvas>
+            </div>
+            <div class="canvas-box">
+              <strong>Po resize przed edycją</strong>
+              <canvas id="convertedCanvas" class="source-canvas"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>5. Edytor pikseli</h2>
+
+          <div class="tools">
+            <div class="tool-card">
+              <label for="drawColor">Kolor rysowania</label>
+              <select id="drawColor">
+                <option value="1" selected>Biały piksel</option>
+                <option value="0">Czarny piksel</option>
+              </select>
+            </div>
+
+            <div class="tool-card">
+              <label for="brushSize">Rozmiar pędzla</label>
+              <select id="brushSize">
+                <option value="1" selected>1 × 1</option>
+                <option value="2">2 × 2</option>
+                <option value="3">3 × 3</option>
+                <option value="5">5 × 5</option>
+              </select>
+            </div>
+
+            <div class="tool-card">
+              <label for="zoom">Zoom</label>
+              <select id="zoom">
+                <option value="4">×4</option>
+                <option value="6">×6</option>
+                <option value="8" selected>×8</option>
+                <option value="10">×10</option>
+                <option value="12">×12</option>
+                <option value="16">×16</option>
+                <option value="20">×20</option>
+              </select>
+            </div>
+
+            <div class="tool-card">
+              <label>Widok</label>
+              <label class="checkbox-line">
+                <input type="checkbox" id="showGrid" checked /> pokaż siatkę
+              </label>
+            </div>
+          </div>
+
+          <button id="undoButton" class="button-light" disabled>Cofnij</button>
+          <button id="fillBlackButton" class="button-light" disabled>Wypełnij czarne</button>
+          <button id="fillWhiteButton" class="button-light" disabled>Wypełnij białe</button>
+          <button id="invertEditorButton" class="button-light" disabled>Odwróć kolory</button>
+          <button id="clearButton" class="button-danger" disabled>Wyczyść na czarno</button>
+
+          <div class="status" id="editorStatus">
+            Brak grafiki w edytorze. Wgraj obraz i kliknij „Konwertuj” albo utwórz pustą grafikę.
+          </div>
+
+          <div class="editor-wrap" style="margin-top: 12px;">
+            <canvas id="editorCanvas"></canvas>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Wynik</h2>
+          <button id="copyButton" disabled>Kopiuj do schowka</button>
+          <button id="saveCodeButton" disabled>Zapisz wynik</button>
+          <button id="saveImageButton" disabled>Zapisz PNG</button>
+          <textarea id="output" spellcheck="false" placeholder="Tutaj pojawi się kod po utworzeniu grafiki lub animacji..."></textarea>
+
+          <div class="warning">
+            <strong>KOD DO ARDUINO</strong> generuje gotowy szkic dla SH1106. Jeśli tryb animacji jest włączony i dodasz kilka klatek,
+            generator automatycznie utworzy tablice <code>klatka0</code>, <code>klatka1</code>, <code>klatka2</code> itd. oraz listę <code>klatki[]</code>.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const fileName = document.getElementById('fileName');
+    const fileSize = document.getElementById('fileSize');
+    const fileType = document.getElementById('fileType');
+    const fileDimensions = document.getElementById('fileDimensions');
+    const targetDimensions = document.getElementById('targetDimensions');
+
+    const blankW = document.getElementById('blankW');
+    const blankH = document.getElementById('blankH');
+    const createBlankButton = document.getElementById('createBlankButton');
+
+    const sizePreset = document.getElementById('sizePreset');
+    const resizeW = document.getElementById('resizeW');
+    const resizeH = document.getElementById('resizeH');
+    const resizeMode = document.getElementById('resizeMode');
+    const backgroundColor = document.getElementById('backgroundColor');
+    const threshold = document.getElementById('threshold');
+    const thresholdValue = document.getElementById('thresholdValue');
+    const invertOnConvert = document.getElementById('invertOnConvert');
+    const convertButton = document.getElementById('convertButton');
+
+    const arrayNameInput = document.getElementById('arrayName');
+    const outputMode = document.getElementById('outputMode');
+    const codeFormat = document.getElementById('codeFormat');
+    const bitOrder = document.getElementById('bitOrder');
+    const textCodeOptions = document.getElementById('textCodeOptions');
+    const dataType = document.getElementById('dataType');
+    const useStatic = document.getElementById('useStatic');
+    const useConst = document.getElementById('useConst');
+    const useProgmem = document.getElementById('useProgmem');
+    const includeDefines = document.getElementById('includeDefines');
+
+    const animationMode = document.getElementById('animationMode');
+    const animationOptions = document.getElementById('animationOptions');
+    const frameDuration = document.getElementById('frameDuration');
+    const addFrameButton = document.getElementById('addFrameButton');
+    const replaceFrameButton = document.getElementById('replaceFrameButton');
+    const loadFrameButton = document.getElementById('loadFrameButton');
+    const moveUpButton = document.getElementById('moveUpButton');
+    const moveDownButton = document.getElementById('moveDownButton');
+    const deleteFrameButton = document.getElementById('deleteFrameButton');
+    const clearFramesButton = document.getElementById('clearFramesButton');
+    const animationStatus = document.getElementById('animationStatus');
+    const framesList = document.getElementById('framesList');
+
+    const drawColor = document.getElementById('drawColor');
+    const brushSize = document.getElementById('brushSize');
+    const zoom = document.getElementById('zoom');
+    const showGrid = document.getElementById('showGrid');
+    const undoButton = document.getElementById('undoButton');
+    const fillBlackButton = document.getElementById('fillBlackButton');
+    const fillWhiteButton = document.getElementById('fillWhiteButton');
+    const invertEditorButton = document.getElementById('invertEditorButton');
+    const clearButton = document.getElementById('clearButton');
+    const editorStatus = document.getElementById('editorStatus');
+
+    const copyButton = document.getElementById('copyButton');
+    const saveCodeButton = document.getElementById('saveCodeButton');
+    const saveImageButton = document.getElementById('saveImageButton');
+    const output = document.getElementById('output');
+
+    const originalCanvas = document.getElementById('originalCanvas');
+    const originalCtx = originalCanvas.getContext('2d');
+    const convertedCanvas = document.getElementById('convertedCanvas');
+    const convertedCtx = convertedCanvas.getContext('2d');
+    const editorCanvas = document.getElementById('editorCanvas');
+    const editorCtx = editorCanvas.getContext('2d');
+
+    let loadedImage = null;
+    let matrix = [];
+    let matrixW = 0;
+    let matrixH = 0;
+    let isDrawing = false;
+    let undoStack = [];
+    let lastPaintedKey = null;
+
+    let animationFrames = [];
+    let selectedFrameIndex = -1;
+    let nextFrameId = 1;
+
+    const allAutoUpdateElements = [
+      outputMode, codeFormat, bitOrder, dataType, useStatic, useConst,
+      useProgmem, includeDefines, arrayNameInput, frameDuration
+    ];
+    const conversionElements = [
+      sizePreset, resizeW, resizeH, resizeMode, backgroundColor, threshold, invertOnConvert
+    ];
+    const editorViewElements = [zoom, showGrid];
+
+    fileInput.addEventListener('change', handleFile);
+    createBlankButton.addEventListener('click', createBlankGraphic);
+    convertButton.addEventListener('click', convertImageToMatrix);
+
+    conversionElements.forEach(el => {
+      el.addEventListener('input', () => {
+        handlePresetChange();
+        thresholdValue.textContent = threshold.value;
+        if (loadedImage) drawConvertedPreviewOnly();
+      });
+      el.addEventListener('change', () => {
+        handlePresetChange();
+        thresholdValue.textContent = threshold.value;
+        if (loadedImage) drawConvertedPreviewOnly();
+      });
+    });
+
+    allAutoUpdateElements.forEach(el => {
+      el.addEventListener('input', updateCode);
+      el.addEventListener('change', () => {
+        handleOutputModeChange();
+        updateCode();
+      });
+    });
+
+    editorViewElements.forEach(el => {
+      el.addEventListener('input', drawEditor);
+      el.addEventListener('change', drawEditor);
+    });
+
+    animationMode.addEventListener('change', () => {
+      animationOptions.classList.toggle('hidden', !animationMode.checked);
+      refreshAnimationUI();
+      updateCode();
+    });
+
+    addFrameButton.addEventListener('click', addCurrentFrame);
+    replaceFrameButton.addEventListener('click', replaceSelectedFrame);
+    loadFrameButton.addEventListener('click', loadSelectedFrameToEditor);
+    moveUpButton.addEventListener('click', moveFrameUp);
+    moveDownButton.addEventListener('click', moveFrameDown);
+    deleteFrameButton.addEventListener('click', deleteSelectedFrame);
+    clearFramesButton.addEventListener('click', clearAllFrames);
+
+    undoButton.addEventListener('click', undo);
+    fillBlackButton.addEventListener('click', () => fillMatrix(0));
+    fillWhiteButton.addEventListener('click', () => fillMatrix(1));
+    invertEditorButton.addEventListener('click', invertMatrix);
+    clearButton.addEventListener('click', () => fillMatrix(0));
+
+    copyButton.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(output.value);
+        copyButton.textContent = 'Skopiowano!';
+        setTimeout(() => copyButton.textContent = 'Kopiuj do schowka', 1200);
+      } catch (e) {
+        output.select();
+        document.execCommand('copy');
+      }
+    });
+
+    saveCodeButton.addEventListener('click', () => {
+      const name = sanitizeName(arrayNameInput.value || 'image_data');
+      let extension = 'h';
+      if (outputMode.value === 'block') extension = 'txt';
+      if (outputMode.value === 'arduino') extension = 'ino';
+      downloadText(`${name}.${extension}`, output.value);
+    });
+
+    saveImageButton.addEventListener('click', saveMatrixAsPng);
+
+    editorCanvas.addEventListener('mousedown', startDrawing);
+    editorCanvas.addEventListener('mousemove', continueDrawing);
+    window.addEventListener('mouseup', stopDrawing);
+    editorCanvas.addEventListener('touchstart', startDrawing, { passive: false });
+    editorCanvas.addEventListener('touchmove', continueDrawing, { passive: false });
+    window.addEventListener('touchend', stopDrawing);
+
+    function handleFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const baseName = file.name.replace(/\.[^.]+$/, '');
+      arrayNameInput.value = sanitizeName(baseName);
+
+      fileName.textContent = file.name;
+      fileSize.textContent = `${file.size} bajtów`;
+      fileType.textContent = file.type || 'nieznany';
+
+      const img = new Image();
+      img.onload = () => {
+        loadedImage = img;
+        fileDimensions.textContent = `${img.width} × ${img.height} px`;
+        drawOriginal(img);
+        convertButton.disabled = false;
+        drawConvertedPreviewOnly();
+      };
+      img.src = URL.createObjectURL(file);
+    }
+
+    function drawOriginal(img) {
+      originalCanvas.width = img.width;
+      originalCanvas.height = img.height;
+      originalCtx.clearRect(0, 0, img.width, img.height);
+      originalCtx.drawImage(img, 0, 0);
+    }
+
+    function handlePresetChange() {
+      const value = sizePreset.value;
+      if (value === 'custom') {
+        resizeW.disabled = false;
+        resizeH.disabled = false;
+        return;
+      }
+      resizeW.disabled = true;
+      resizeH.disabled = true;
+      if (value === 'original') {
+        resizeW.value = '';
+        resizeH.value = '';
+        return;
+      }
+      const parts = value.split('x');
+      resizeW.value = parts[0];
+      resizeH.value = parts[1];
+    }
+
+    function getTargetSize(img) {
+      let w;
+      let h;
+      if (sizePreset.value === 'original') {
+        w = img.width;
+        h = img.height;
+      } else {
+        w = Number(resizeW.value);
+        h = Number(resizeH.value);
+        if (!w && !h) {
+          w = img.width;
+          h = img.height;
+        } else if (w && !h) {
+          h = Math.round(img.height * (w / img.width));
+        } else if (!w && h) {
+          w = Math.round(img.width * (h / img.height));
+        }
+      }
+      w = Math.max(1, Math.round(w));
+      h = Math.max(1, Math.round(h));
+      return { w, h };
+    }
+
+    function drawResizedToCanvas(img, canvas, ctx, w, h) {
+      canvas.width = w;
+      canvas.height = h;
+      const bg = backgroundColor.value === 'black' ? 'black' : 'white';
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      const mode = resizeMode.value;
+      if (mode === 'stretch' || sizePreset.value === 'original') {
+        ctx.drawImage(img, 0, 0, w, h);
+        return;
+      }
+
+      const imgRatio = img.width / img.height;
+      const targetRatio = w / h;
+      let drawW, drawH;
+
+      if (mode === 'contain') {
+        if (imgRatio > targetRatio) {
+          drawW = w;
+          drawH = w / imgRatio;
+        } else {
+          drawH = h;
+          drawW = h * imgRatio;
+        }
+      } else {
+        if (imgRatio > targetRatio) {
+          drawH = h;
+          drawW = h * imgRatio;
+        } else {
+          drawW = w;
+          drawH = w / imgRatio;
+        }
+      }
+
+      const dx = (w - drawW) / 2;
+      const dy = (h - drawH) / 2;
+      ctx.drawImage(img, dx, dy, drawW, drawH);
+    }
+
+    function brightnessOf(r, g, b) {
+      return 0.299 * r + 0.587 * g + 0.114 * b;
+    }
+
+    function convertRgbToBit(r, g, b) {
+      const t = Number(threshold.value);
+      const isWhite = brightnessOf(r, g, b) > t;
+      let bit = isWhite ? 1 : 0;
+      if (invertOnConvert.checked) bit = bit ? 0 : 1;
+      return bit;
+    }
+
+    function drawConvertedPreviewOnly() {
+      if (!loadedImage) return;
+      const { w, h } = getTargetSize(loadedImage);
+      targetDimensions.textContent = `${w} × ${h} px`;
+
+      const tmp = document.createElement('canvas');
+      const ctx = tmp.getContext('2d');
+      drawResizedToCanvas(loadedImage, tmp, ctx, w, h);
+
+      const imageData = ctx.getImageData(0, 0, w, h);
+      const src = imageData.data;
+      convertedCanvas.width = w;
+      convertedCanvas.height = h;
+      const out = convertedCtx.createImageData(w, h);
+
+      for (let i = 0; i < src.length; i += 4) {
+        const bit = convertRgbToBit(src[i], src[i + 1], src[i + 2]);
+        const color = bit ? 255 : 0;
+        out.data[i] = color;
+        out.data[i + 1] = color;
+        out.data[i + 2] = color;
+        out.data[i + 3] = 255;
+      }
+      convertedCtx.putImageData(out, 0, 0);
+    }
+
+    function convertImageToMatrix() {
+      if (!loadedImage) return;
+      const { w, h } = getTargetSize(loadedImage);
+      targetDimensions.textContent = `${w} × ${h} px`;
+
+      const tmp = document.createElement('canvas');
+      const ctx = tmp.getContext('2d');
+      drawResizedToCanvas(loadedImage, tmp, ctx, w, h);
+
+      const imageData = ctx.getImageData(0, 0, w, h);
+      const src = imageData.data;
+      matrix = [];
+
+      for (let y = 0; y < h; y++) {
+        const row = [];
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          row.push(convertRgbToBit(src[i], src[i + 1], src[i + 2]));
+        }
+        matrix.push(row);
+      }
+
+      matrixW = w;
+      matrixH = h;
+      undoStack = [];
+      drawMatrixToConvertedPreview();
+      drawEditor();
+      enableEditorButtons();
+      refreshAnimationUI();
+      updateCode();
+    }
+
+    function createBlankGraphic() {
+      const w = Math.max(1, Math.round(Number(blankW.value) || 128));
+      const h = Math.max(1, Math.round(Number(blankH.value) || 64));
+      const color = Number(document.querySelector("input[name='blankColor']:checked").value);
+
+      matrixW = w;
+      matrixH = h;
+      matrix = Array.from({ length: h }, () => Array.from({ length: w }, () => color));
+      undoStack = [];
+
+      fileName.textContent = 'pusta grafika';
+      fileSize.textContent = '—';
+      fileType.textContent = 'matryca 1-bit';
+      fileDimensions.textContent = `${w} × ${h} px`;
+      targetDimensions.textContent = `${w} × ${h} px`;
+      convertedCanvas.width = w;
+      convertedCanvas.height = h;
+
+      drawMatrixToConvertedPreview();
+      drawEditor();
+      enableEditorButtons();
+      refreshAnimationUI();
+      updateCode();
+    }
+
+    function enableEditorButtons() {
+      undoButton.disabled = undoStack.length === 0;
+      fillBlackButton.disabled = false;
+      fillWhiteButton.disabled = false;
+      invertEditorButton.disabled = false;
+      clearButton.disabled = false;
+      copyButton.disabled = false;
+      saveCodeButton.disabled = false;
+      saveImageButton.disabled = false;
+    }
+
+    function drawMatrixToConvertedPreview() {
+      if (!matrix.length) return;
+      convertedCanvas.width = matrixW;
+      convertedCanvas.height = matrixH;
+      const img = convertedCtx.createImageData(matrixW, matrixH);
+      for (let y = 0; y < matrixH; y++) {
+        for (let x = 0; x < matrixW; x++) {
+          const i = (y * matrixW + x) * 4;
+          const color = matrix[y][x] ? 255 : 0;
+          img.data[i] = color;
+          img.data[i + 1] = color;
+          img.data[i + 2] = color;
+          img.data[i + 3] = 255;
+        }
+      }
+      convertedCtx.putImageData(img, 0, 0);
+    }
+
+    function drawEditor() {
+      if (!matrix.length) {
+        editorCanvas.width = 1;
+        editorCanvas.height = 1;
+        editorCtx.clearRect(0, 0, 1, 1);
+        return;
+      }
+      const z = Number(zoom.value);
+      editorCanvas.width = matrixW * z;
+      editorCanvas.height = matrixH * z;
+
+      for (let y = 0; y < matrixH; y++) {
+        for (let x = 0; x < matrixW; x++) {
+          editorCtx.fillStyle = matrix[y][x] ? '#ffffff' : '#000000';
+          editorCtx.fillRect(x * z, y * z, z, z);
+        }
+      }
+
+      if (showGrid.checked && z >= 4) {
+        editorCtx.strokeStyle = 'rgba(128,128,128,0.45)';
+        editorCtx.lineWidth = 1;
+        for (let x = 0; x <= matrixW; x++) {
+          editorCtx.beginPath();
+          editorCtx.moveTo(x * z + 0.5, 0);
+          editorCtx.lineTo(x * z + 0.5, matrixH * z);
+          editorCtx.stroke();
+        }
+        for (let y = 0; y <= matrixH; y++) {
+          editorCtx.beginPath();
+          editorCtx.moveTo(0, y * z + 0.5);
+          editorCtx.lineTo(matrixW * z, y * z + 0.5);
+          editorCtx.stroke();
+        }
+      }
+
+      editorStatus.textContent = `Grafika w edytorze: ${matrixW} × ${matrixH} px. Kliknij lub przeciągnij po pikselach, aby edytować.`;
+    }
+
+    function getPointerPosition(event) {
+      const rect = editorCanvas.getBoundingClientRect();
+      const clientX = event.touches ? event.touches[0].clientX : event.clientX;
+      const clientY = event.touches ? event.touches[0].clientY : event.clientY;
+      const scaleX = editorCanvas.width / rect.width;
+      const scaleY = editorCanvas.height / rect.height;
+      const canvasX = (clientX - rect.left) * scaleX;
+      const canvasY = (clientY - rect.top) * scaleY;
+      const z = Number(zoom.value);
+      return { x: Math.floor(canvasX / z), y: Math.floor(canvasY / z) };
+    }
+
+    function startDrawing(event) {
+      if (!matrix.length) return;
+      event.preventDefault();
+      pushUndo();
+      isDrawing = true;
+      lastPaintedKey = null;
+      paintAtPointer(event);
+    }
+
+    function continueDrawing(event) {
+      if (!isDrawing || !matrix.length) return;
+      event.preventDefault();
+      paintAtPointer(event);
+    }
+
+    function stopDrawing() {
+      if (!isDrawing) return;
+      isDrawing = false;
+      lastPaintedKey = null;
+      drawMatrixToConvertedPreview();
+      drawEditor();
+      updateCode();
+      enableEditorButtons();
+    }
+
+    function paintAtPointer(event) {
+      const pos = getPointerPosition(event);
+      const key = `${pos.x},${pos.y}`;
+      if (key === lastPaintedKey) return;
+      lastPaintedKey = key;
+      paintPixel(pos.x, pos.y, Number(drawColor.value));
+      drawEditor();
+    }
+
+    function paintPixel(cx, cy, value) {
+      const size = Number(brushSize.value);
+      const radius = Math.floor(size / 2);
+      for (let dy = -radius; dy < size - radius; dy++) {
+        for (let dx = -radius; dx < size - radius; dx++) {
+          const x = cx + dx;
+          const y = cy + dy;
+          if (x >= 0 && x < matrixW && y >= 0 && y < matrixH) matrix[y][x] = value;
+        }
+      }
+    }
+
+    function pushUndo() {
+      if (!matrix.length) return;
+      undoStack.push(cloneMatrix(matrix));
+      if (undoStack.length > 30) undoStack.shift();
+      undoButton.disabled = false;
+    }
+
+    function undo() {
+      if (!undoStack.length) return;
+      matrix = undoStack.pop();
+      matrixH = matrix.length;
+      matrixW = matrix[0] ? matrix[0].length : 0;
+      drawMatrixToConvertedPreview();
+      drawEditor();
+      updateCode();
+      enableEditorButtons();
+    }
+
+    function fillMatrix(value) {
+      if (!matrix.length) return;
+      pushUndo();
+      for (let y = 0; y < matrixH; y++) {
+        for (let x = 0; x < matrixW; x++) matrix[y][x] = value;
+      }
+      drawMatrixToConvertedPreview();
+      drawEditor();
+      updateCode();
+      enableEditorButtons();
+    }
+
+    function invertMatrix() {
+      if (!matrix.length) return;
+      pushUndo();
+      for (let y = 0; y < matrixH; y++) {
+        for (let x = 0; x < matrixW; x++) matrix[y][x] = matrix[y][x] ? 0 : 1;
+      }
+      drawMatrixToConvertedPreview();
+      drawEditor();
+      updateCode();
+      enableEditorButtons();
+    }
+
+    function cloneMatrix(mat) {
+      return mat.map(row => row.slice());
+    }
+
+    function handleOutputModeChange() {
+      if (outputMode.value === 'text') {
+        textCodeOptions.classList.remove('hidden');
+        saveCodeButton.textContent = 'Zapisz jako .h';
+      } else if (outputMode.value === 'block') {
+        textCodeOptions.classList.add('hidden');
+        saveCodeButton.textContent = 'Zapisz jako .txt';
+      } else {
+        textCodeOptions.classList.add('hidden');
+        saveCodeButton.textContent = 'Zapisz jako .ino';
+      }
+    }
+
+    function sanitizeName(name) {
+      let safe = String(name || 'image_data').replace(/[^a-zA-Z0-9_]/g, '_').replace(/_+/g, '_');
+      if (/^[0-9]/.test(safe)) safe = '_' + safe;
+      return safe || 'image_data';
+    }
+
+    function packMatrixToValues(frameMatrix) {
+      const h = frameMatrix.length;
+      const w = h ? frameMatrix[0].length : 0;
+      const values = [];
+      const msb = bitOrder.value === 'msb';
+
+      for (let y = 0; y < h; y++) {
+        let currentByte = 0;
+        let bitIndex = 0;
+        for (let x = 0; x < w; x++) {
+          const bit = frameMatrix[y][x] ? 1 : 0;
+          const shift = msb ? (7 - bitIndex) : bitIndex;
+          if (bit) currentByte |= (1 << shift);
+          bitIndex++;
+          if (bitIndex === 8) {
+            values.push(currentByte);
+            currentByte = 0;
+            bitIndex = 0;
+          }
+        }
+        if (bitIndex > 0) values.push(currentByte);
+      }
+      return values;
+    }
+
+    function formatValue(value) {
+      const fmt = codeFormat.value;
+      if (fmt === 'dec') return String(value);
+      if (fmt === 'bin') return '0b' + value.toString(2).padStart(8, '0');
+      return '0x' + value.toString(16).toUpperCase().padStart(2, '0');
+    }
+
+    function buildValuesOnly(values) {
+      const perLine = 12;
+      const lines = [];
+      let current = [];
+      for (let i = 0; i < values.length; i++) {
+        current.push(formatValue(values[i]));
+        if (current.length >= perLine || i === values.length - 1) {
+          lines.push('  ' + current.join(', ') + (i === values.length - 1 ? '' : ','));
+          current = [];
+        }
+      }
+      return lines.join('\n');
+    }
+
+    function buildBlockCode(values) {
+      return buildValuesOnly(values).trim();
+    }
+
+    function buildBlockCodeForFrames(framesMatrices) {
+      return framesMatrices.map((frameMatrix, index) => {
+        const values = packMatrixToValues(frameMatrix);
+        return `// KLATKA ${index}\n${buildBlockCode(values)}`;
+      }).join('\n\n');
+    }
+
+    function buildTextCode(values, customName = null, width = matrixW, height = matrixH) {
+      const name = sanitizeName(customName || arrayNameInput.value || 'image_data');
+      const type = dataType.value;
+      const parts = [];
+      if (useStatic.checked) parts.push('static');
+      if (useConst.checked) parts.push('const');
+      parts.push(type);
+      let declaration = `${parts.join(' ')} ${name}[]`;
+      if (useProgmem.checked) declaration += ' PROGMEM';
+
+      const lines = [];
+      lines.push('// Wygenerowano lokalnie w przeglądarce');
+      lines.push('// Tryb: 1-bit line art — pakowane po 8 pikseli');
+      lines.push(`// Wymiary: ${width} x ${height}px`);
+      lines.push(`// Liczba elementów tablicy: ${values.length}`);
+      lines.push('');
+
+      if (includeDefines.checked) {
+        lines.push(`#define ${name.toUpperCase()}_WIDTH ${width}`);
+        lines.push(`#define ${name.toUpperCase()}_HEIGHT ${height}`);
+        lines.push('');
+      }
+
+      lines.push(`${declaration} = {`);
+      lines.push(buildValuesOnly(values));
+      lines.push('};');
+      return lines.join('\n');
+    }
+
+    function buildTextCodeForFrames(framesMatrices) {
+      const baseName = sanitizeName(arrayNameInput.value || 'image_data');
+      return framesMatrices.map((frameMatrix, index) => {
+        const h = frameMatrix.length;
+        const w = h ? frameMatrix[0].length : 0;
+        const values = packMatrixToValues(frameMatrix);
+        return `// KLATKA ${index}\n${buildTextCode(values, `${baseName}${index}`, w, h)}`;
+      }).join('\n\n');
+    }
+
+    function getFramesForArduino() {
+      if (animationMode.checked && animationFrames.length > 0) {
+        return animationFrames.map(frame => cloneMatrix(frame.matrix));
+      }
+      if (matrix.length) return [cloneMatrix(matrix)];
+      return [];
+    }
+
+    function buildArduinoCode(framesMatrices) {
+      const czas = Math.max(1, Number(frameDuration.value) || 200);
+      const frameBlocks = framesMatrices.map((frameMatrix, index) => {
+        const values = packMatrixToValues(frameMatrix);
+        return `// =====================================================\n// KLATKA ${index}\n// =====================================================\n\nconst uint8_t klatka${index}[] PROGMEM = {\n${buildValuesOnly(values)}\n};`;
+      }).join('\n\n\n');
+
+      const framesListText = framesMatrices.map((_, index) => `  klatka${index}`).join(',\n');
+
+      return `#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SH110X.h>
+#include <avr/pgmspace.h>
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+#define OLED_RESET -1
+#define OLED_ADDR 0x3C
+Adafruit_SH1106G display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
+
+// Czas wyświetlania jednej klatki
+const unsigned long czasKlatki = ${czas};
+// Numer aktualnej klatki
+int aktualnaKlatka = 0;
+// Czas ostatniej zmiany klatki
+unsigned long poprzedniCzas = 0;
+
+
+${frameBlocks}
+
+
+// =====================================================
+// LISTA KLATEK
+// =====================================================
+
+const uint8_t* klatki[] = {
+${framesListText}
+};
+const int liczbaKlatek = ${framesMatrices.length};
+
+
+void setup() {
+  display.begin(OLED_ADDR, true);
+  display.clearDisplay();
+  display.setRotation(2);
+}
+
+
+void loop() {
+  unsigned long aktualnyCzas = millis();
+
+  if (aktualnyCzas - poprzedniCzas >= czasKlatki) {
+    poprzedniCzas = aktualnyCzas;
+
+    display.clearDisplay();
+    display.drawBitmap(0,0,klatki[aktualnaKlatka],SCREEN_WIDTH,SCREEN_HEIGHT,SH110X_WHITE);
+    display.display();
+
+    aktualnaKlatka++;
+
+    if (aktualnaKlatka >= liczbaKlatek) {
+      aktualnaKlatka = 0;
+    }
+  }
+}`;
+    }
+
+    function addCurrentFrame() {
+      if (!matrix.length) {
+        alert('Najpierw wgraj lub utwórz grafikę w edytorze.');
+        return;
+      }
+
+      if (animationFrames.length > 0) {
+        const w = animationFrames[0].w;
+        const h = animationFrames[0].h;
+        if (matrixW !== w || matrixH !== h) {
+          alert(`Ta klatka ma rozmiar ${matrixW}×${matrixH}, a animacja używa ${w}×${h}. Wszystkie klatki muszą mieć ten sam rozmiar.`);
+          return;
+        }
+      }
+
+      animationFrames.push({
+        id: nextFrameId++,
+        name: `Klatka ${animationFrames.length}`,
+        w: matrixW,
+        h: matrixH,
+        matrix: cloneMatrix(matrix)
+      });
+      selectedFrameIndex = animationFrames.length - 1;
+      refreshAnimationUI();
+      updateCode();
+    }
+
+    function replaceSelectedFrame() {
+      if (selectedFrameIndex < 0 || !animationFrames[selectedFrameIndex]) return;
+      if (!matrix.length) {
+        alert('Najpierw przygotuj grafikę w edytorze.');
+        return;
+      }
+      const ref = animationFrames[selectedFrameIndex];
+      if (matrixW !== ref.w || matrixH !== ref.h) {
+        alert(`Zaznaczona klatka ma rozmiar ${ref.w}×${ref.h}. Aktualna grafika ma ${matrixW}×${matrixH}. Rozmiary muszą się zgadzać.`);
+        return;
+      }
+      animationFrames[selectedFrameIndex].matrix = cloneMatrix(matrix);
+      refreshAnimationUI();
+      updateCode();
+    }
+
+    function loadSelectedFrameToEditor() {
+      if (selectedFrameIndex < 0 || !animationFrames[selectedFrameIndex]) return;
+      const frame = animationFrames[selectedFrameIndex];
+      matrix = cloneMatrix(frame.matrix);
+      matrixW = frame.w;
+      matrixH = frame.h;
+      undoStack = [];
+      fileName.textContent = frame.name;
+      fileType.textContent = 'klatka animacji';
+      fileDimensions.textContent = `${frame.w} × ${frame.h} px`;
+      targetDimensions.textContent = `${frame.w} × ${frame.h} px`;
+      drawMatrixToConvertedPreview();
+      drawEditor();
+      enableEditorButtons();
+      updateCode();
+    }
+
+    function moveFrameUp() {
+      if (selectedFrameIndex <= 0) return;
+      const i = selectedFrameIndex;
+      [animationFrames[i - 1], animationFrames[i]] = [animationFrames[i], animationFrames[i - 1]];
+      selectedFrameIndex = i - 1;
+      refreshAnimationUI();
+      updateCode();
+    }
+
+    function moveFrameDown() {
+      if (selectedFrameIndex < 0 || selectedFrameIndex >= animationFrames.length - 1) return;
+      const i = selectedFrameIndex;
+      [animationFrames[i], animationFrames[i + 1]] = [animationFrames[i + 1], animationFrames[i]];
+      selectedFrameIndex = i + 1;
+      refreshAnimationUI();
+      updateCode();
+    }
+
+    function deleteSelectedFrame() {
+      if (selectedFrameIndex < 0 || !animationFrames[selectedFrameIndex]) return;
+      animationFrames.splice(selectedFrameIndex, 1);
+      if (selectedFrameIndex >= animationFrames.length) selectedFrameIndex = animationFrames.length - 1;
+      refreshAnimationUI();
+      updateCode();
+    }
+
+    function clearAllFrames() {
+      if (!animationFrames.length) return;
+      animationFrames = [];
+      selectedFrameIndex = -1;
+      refreshAnimationUI();
+      updateCode();
+    }
+
+    function refreshAnimationUI() {
+      animationOptions.classList.toggle('hidden', !animationMode.checked);
+      addFrameButton.disabled = !animationMode.checked || !matrix.length;
+      const hasSelected = selectedFrameIndex >= 0 && !!animationFrames[selectedFrameIndex];
+      replaceFrameButton.disabled = !animationMode.checked || !hasSelected || !matrix.length;
+      loadFrameButton.disabled = !animationMode.checked || !hasSelected;
+      moveUpButton.disabled = !animationMode.checked || !hasSelected || selectedFrameIndex <= 0;
+      moveDownButton.disabled = !animationMode.checked || !hasSelected || selectedFrameIndex >= animationFrames.length - 1;
+      deleteFrameButton.disabled = !animationMode.checked || !hasSelected;
+      clearFramesButton.disabled = !animationMode.checked || animationFrames.length === 0;
+
+      if (!animationMode.checked) {
+        animationStatus.textContent = 'Tryb animacji jest wyłączony.';
+      } else if (animationFrames.length === 0) {
+        animationStatus.textContent = 'Animacja jest włączona, ale nie ma jeszcze żadnych klatek.';
+      } else {
+        const first = animationFrames[0];
+        animationStatus.textContent = `Liczba klatek: ${animationFrames.length}. Rozmiar animacji: ${first.w} × ${first.h} px. Zaznaczona klatka: ${hasSelected ? selectedFrameIndex : 'brak'}.`;
+      }
+
+      renderFramesList();
+    }
+
+    function renderFramesList() {
+      framesList.innerHTML = '';
+      if (!animationMode.checked) return;
+      animationFrames.forEach((frame, index) => {
+        const item = document.createElement('div');
+        item.className = 'frame-item' + (index === selectedFrameIndex ? ' selected' : '');
+        item.addEventListener('click', () => {
+          selectedFrameIndex = index;
+          refreshAnimationUI();
+          updateCode();
+        });
+
+        const thumbWrap = document.createElement('div');
+        thumbWrap.className = 'thumb-wrap';
+        const thumbCanvas = document.createElement('canvas');
+        const thumbScale = Math.min(64 / frame.w, 40 / frame.h);
+        thumbCanvas.width = Math.max(1, Math.round(frame.w * thumbScale));
+        thumbCanvas.height = Math.max(1, Math.round(frame.h * thumbScale));
+        drawMatrixToCanvas(frame.matrix, thumbCanvas, thumbCanvas.getContext('2d'), thumbCanvas.width, thumbCanvas.height);
+        thumbWrap.appendChild(thumbCanvas);
+
+        const meta = document.createElement('div');
+        meta.className = 'frame-meta';
+        meta.innerHTML = `<div class="frame-title">Klatka ${index}</div><div>Rozmiar: ${frame.w} × ${frame.h}px</div><div>Elementów po spakowaniu: ${packMatrixToValues(frame.matrix).length}</div>`;
+
+        item.appendChild(thumbWrap);
+        item.appendChild(meta);
+        framesList.appendChild(item);
+      });
+    }
+
+    function drawMatrixToCanvas(frameMatrix, canvas, ctx, drawW, drawH) {
+      const h = frameMatrix.length;
+      const w = h ? frameMatrix[0].length : 0;
+      const temp = document.createElement('canvas');
+      temp.width = w;
+      temp.height = h;
+      const tctx = temp.getContext('2d');
+      const img = tctx.createImageData(w, h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          const color = frameMatrix[y][x] ? 255 : 0;
+          img.data[i] = color;
+          img.data[i + 1] = color;
+          img.data[i + 2] = color;
+          img.data[i + 3] = 255;
+        }
+      }
+      tctx.putImageData(img, 0, 0);
+      ctx.clearRect(0, 0, drawW, drawH);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(temp, 0, 0, drawW, drawH);
+    }
+
+    function updateCode() {
+      handleOutputModeChange();
+      const framesForArduino = getFramesForArduino();
+      const useAnimationFrames = animationMode.checked && animationFrames.length > 0;
+
+      if (!matrix.length && framesForArduino.length === 0) {
+        output.value = '';
+        return;
+      }
+
+      if (outputMode.value === 'arduino') {
+        if (framesForArduino.length === 0) {
+          output.value = '';
+        } else {
+          output.value = buildArduinoCode(framesForArduino);
+        }
+        copyButton.disabled = false;
+        saveCodeButton.disabled = false;
+        return;
+      }
+
+      if (useAnimationFrames) {
+        if (outputMode.value === 'block') output.value = buildBlockCodeForFrames(animationFrames.map(frame => frame.matrix));
+        else output.value = buildTextCodeForFrames(animationFrames.map(frame => frame.matrix));
+        return;
+      }
+
+      if (!matrix.length) {
+        output.value = '';
+        return;
+      }
+
+      const values = packMatrixToValues(matrix);
+      if (outputMode.value === 'block') output.value = buildBlockCode(values);
+      else output.value = buildTextCode(values);
+    }
+
+    function saveMatrixAsPng() {
+      if (!matrix.length) return;
+      const pngCanvas = document.createElement('canvas');
+      pngCanvas.width = matrixW;
+      pngCanvas.height = matrixH;
+      const ctx = pngCanvas.getContext('2d');
+      drawMatrixToCanvas(matrix, pngCanvas, ctx, matrixW, matrixH);
+      const name = sanitizeName(arrayNameInput.value || 'image_data');
+      const link = document.createElement('a');
+      link.download = `${name}.png`;
+      link.href = pngCanvas.toDataURL('image/png');
+      link.click();
+    }
+
+    function downloadText(filename, text) {
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    handlePresetChange();
+    handleOutputModeChange();
+    refreshAnimationUI();
+  </script>
+</body>
+</html>
